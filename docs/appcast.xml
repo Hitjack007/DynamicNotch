@@ -365,5 +365,19 @@
         type="application/octet-stream"/>
     </item>
 
+
+    <item>
+      <title>Version 27.5.4</title>
+      <pubDate>Mon, 30 Nov 2026 06:52:56 +0000</pubDate>
+      <sparkle:version>202611301949</sparkle:version>
+      <sparkle:shortVersionString>27.5.4</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+      <enclosure
+        url="https://github.com/Hitjack007/DynamicNotch/releases/download/v27.5.4/DynamicNotch-27.5.4.dmg"
+        sparkle:edSignature="dYnp8E8SpuI+6Mq7qIiz+e/otpLv6GN32dMbDGlCPjiPC1Ize1AKEtiA+eYYBWkbknIbD/GMoSjg8TWpF7B9Aw=="
+        length="10859413"
+        type="application/octet-stream"/>
+    </item>
+
   </channel>
 </rss>
