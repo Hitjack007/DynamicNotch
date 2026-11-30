@@ -175,6 +175,15 @@ if [ ! -d "$APP_PATH" ]; then
     echo "Error: Export produced no .app. Check Developer ID signing."
     exit 1
 fi
+
+# Xcode doesn't re-sign loose executables in Resources, and notarization rejects
+# binaries without the hardened runtime. Sign it, then re-seal the app around it
+# (keeping the app's entitlements).
+codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" \
+    "$APP_PATH/Contents/Resources/MediaRemoteAdapterTestClient"
+codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" \
+    --preserve-metadata=entitlements "$APP_PATH"
+
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 echo "  App: $APP_PATH"
 
