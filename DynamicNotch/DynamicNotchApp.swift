@@ -139,6 +139,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var closeNotchTask: Task<Void, Never>?
     private var previousScreens: [NSScreen]?
     private var onboardingWindowController: NSWindowController?
+    private var signingMigrationWindowController: NSWindowController?
     private var screenLockedObserver: Any?
     private var screenUnlockedObserver: Any?
     private var isScreenLocked: Bool = false
@@ -367,6 +368,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         checkForAppTranslocation()
         logLaunchStep("Translocation check passed")
 
+        // Must run before anything below can request a permission or read the Keychain:
+        // a changed signing team invalidates every existing grant.
+        SigningMigration.runIfNeeded(isFreshInstall: coordinator.firstLaunch)
+        logLaunchStep("Signing migration check complete (pending=\(SigningMigration.walkthroughPending))")
+
         // Owns AI usage polling and threshold alerts. Must be started here rather
         // than from ContentView, which exists once per screen.
         AIUsageCoordinator.shared.bootstrap()
@@ -536,6 +542,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             playWelcomeSound()
             // Fresh installs skip What's New — there is nothing to introduce them to.
             coordinator.lastWhatsNewVersionSeen = Bundle.main.releaseVersionNumber ?? ""
+        } else if SigningMigration.walkthroughPending {
+            // Required re-grant flow after a signing identity change; takes priority over
+            // What's New and stays pending (reappearing each launch) until finished.
+            DispatchQueue.main.async {
+                self.showSigningMigrationWindow()
+            }
         } else if MusicManager.shared.isNowPlayingDeprecated
             && Defaults[.mediaController] == .nowPlaying
         {
@@ -765,6 +777,38 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         onboardingWindowController?.window?.makeKeyAndOrderFront(nil)
         onboardingWindowController?.window?.orderFrontRegardless()
+    }
+
+    private func showSigningMigrationWindow() {
+        if signingMigrationWindowController == nil {
+            // No .closable: the flow can only be left by finishing it.
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 400, height: 600),
+                styleMask: [.titled, .fullSizeContentView],
+                backing: .buffered,
+                defer: false
+            )
+            window.center()
+            window.title = "Permissions"
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.contentView = NSHostingView(
+                rootView: SigningMigrationView(onFinish: {
+                    SigningMigration.markWalkthroughComplete()
+                    window.close()
+                    // Several grants (Screen Recording, Accessibility, Full Disk Access)
+                    // only apply to a freshly launched process.
+                    ApplicationRelauncher.restart()
+                }))
+            window.isRestorable = false
+            window.identifier = NSUserInterfaceItemIdentifier("SigningMigrationWindow")
+
+            signingMigrationWindowController = NSWindowController(window: window)
+        }
+
+        NSApp.activate(ignoringOtherApps: true)
+        signingMigrationWindowController?.window?.makeKeyAndOrderFront(nil)
+        signingMigrationWindowController?.window?.orderFrontRegardless()
     }
 
     private func showWhatsNewWindow(pages: [WhatsNewPage]) {

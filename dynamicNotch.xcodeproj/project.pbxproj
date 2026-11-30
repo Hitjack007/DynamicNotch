@@ -142,6 +142,8 @@
 		4DA8936430345AC30095857C /* DownloadLiveActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DA8936330345AC30095857C /* DownloadLiveActivity.swift */; };
 		4DA8936730345ADF0095857C /* IdleNotchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DA8936630345ADF0095857C /* IdleNotchView.swift */; };
 		4DA8936930345AF40095857C /* IdleWidgetConfigurationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DA8936830345AF40095857C /* IdleWidgetConfigurationView.swift */; };
+		4DD2E0CE30BD3EA5001EC836 /* SigningMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DD2E0CD30BD3EA5001EC836 /* SigningMigration.swift */; };
+		4DD2E0D030BD3EAE001EC836 /* SigningMigrationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DD2E0CF30BD3EAE001EC836 /* SigningMigrationView.swift */; };
 		4DD781093042DD0000C5B74D /* SpectrogramSetupView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DD781083042DD0000C5B74D /* SpectrogramSetupView.swift */; };
 		4DDCD26C304AC3F200390EB8 /* AirPlayConnector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DDCD26B304AC3F200390EB8 /* AirPlayConnector.swift */; };
 		4DE8F94A308C411500AB1810 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4DE8F949308C411500AB1810 /* InfoPlist.xcstrings */; };
@@ -384,6 +386,8 @@
 		4DA8936330345AC30095857C /* DownloadLiveActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DownloadLiveActivity.swift; sourceTree = "<group>"; };
 		4DA8936630345ADF0095857C /* IdleNotchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleNotchView.swift; sourceTree = "<group>"; };
 		4DA8936830345AF40095857C /* IdleWidgetConfigurationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdleWidgetConfigurationView.swift; sourceTree = "<group>"; };
+		4DD2E0CD30BD3EA5001EC836 /* SigningMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SigningMigration.swift; sourceTree = "<group>"; };
+		4DD2E0CF30BD3EAE001EC836 /* SigningMigrationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SigningMigrationView.swift; sourceTree = "<group>"; };
 		4DD781083042DD0000C5B74D /* SpectrogramSetupView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpectrogramSetupView.swift; sourceTree = "<group>"; };
 		4DDCD26B304AC3F200390EB8 /* AirPlayConnector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AirPlayConnector.swift; sourceTree = "<group>"; };
 		4DE8F949308C411500AB1810 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
@@ -609,6 +613,7 @@
 				4DA88EDD303167E90095857C /* ChromeCookieReader.swift */,
 				4DED0D33305E1125005D32A2 /* AIUsageNotifier.swift */,
 				4DED0E5A305F3EB1005D32A2 /* PermissionRequester.swift */,
+				4DD2E0CD30BD3EA5001EC836 /* SigningMigration.swift */,
 			);
 			path = helpers;
 			sourceTree = "<group>";
@@ -943,6 +948,7 @@
 				4DD781083042DD0000C5B74D /* SpectrogramSetupView.swift */,
 				4DED0D11305DDD74005D32A2 /* DisplaySetupView.swift */,
 				4DED0E63305F4075005D32A2 /* FeatureHighlightView.swift */,
+				4DD2E0CF30BD3EAE001EC836 /* SigningMigrationView.swift */,
 			);
 			path = Onboarding;
 			sourceTree = "<group>";
@@ -1260,6 +1266,7 @@
 				B1D365CE2C6A979C0047BDBC /* LiveActivityModifier.swift in Sources */,
 				4DA88E39302476DC0095857C /* SleepPreventionManager.swift in Sources */,
 				4DA88E3A302476DC0095857C /* CaffeineManager.swift in Sources */,
+				4DD2E0CE30BD3EA5001EC836 /* SigningMigration.swift in Sources */,
 				4DA88E3B302476DC0095857C /* ActivitySimulator.swift in Sources */,
 				1113ABD02E80E6BB00EC13B2 /* ThumbnailService.swift in Sources */,
 				11CFC65B2E097E9D00748C80 /* WelcomeView.swift in Sources */,
@@ -1350,6 +1357,7 @@
 				4DA8936730345ADF0095857C /* IdleNotchView.swift in Sources */,
 				118EBE272E92DE8400D54B5A /* NSMenu+AssociatedObject.swift in Sources */,
 				B1CE8CFE2C6F659400DD9871 /* KeyboardShortcutsHelper.swift in Sources */,
+				4DD2E0D030BD3EAE001EC836 /* SigningMigrationView.swift in Sources */,
 				4DED0D7B305E8795005D32A2 /* CapabilityRegistry.swift in Sources */,
 				14D570C62C5F38210011E668 /* NotchHeader.swift in Sources */,
 				4DA88E33302463510095857C /* SystemStatsManager.swift in Sources */,
@@ -1457,7 +1465,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 202611191934;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = FKAWU8PYZU;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = DynamicNotchXPCHelper/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = DynamicNotchXPCHelper;
@@ -1482,7 +1490,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 202611191934;
-				DEVELOPMENT_TEAM = "";
+				DEVELOPMENT_TEAM = FKAWU8PYZU;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = DynamicNotchXPCHelper/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = DynamicNotchXPCHelper;
@@ -1638,7 +1646,7 @@
 				CURRENT_PROJECT_VERSION = 202611191934;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "\"DynamicNotch/Preview Content\"";
-				DEVELOPMENT_TEAM = S67T94HBGJ;
+				DEVELOPMENT_TEAM = FKAWU8PYZU;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
@@ -1692,7 +1700,7 @@
 				CURRENT_PROJECT_VERSION = 202611191934;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_ASSET_PATHS = "\"DynamicNotch/Preview Content\"";
-				DEVELOPMENT_TEAM = S67T94HBGJ;
+				DEVELOPMENT_TEAM = FKAWU8PYZU;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = YES;
 				FRAMEWORK_SEARCH_PATHS = (
@@ -1736,7 +1744,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = S67T94HBGJ;
+				DEVELOPMENT_TEAM = FKAWU8PYZU;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 26.4;
 				MARKETING_VERSION = 27.5.3;
@@ -1757,7 +1765,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
-				DEVELOPMENT_TEAM = S67T94HBGJ;
+				DEVELOPMENT_TEAM = FKAWU8PYZU;
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 26.4;
 				MARKETING_VERSION = 27.5.3;

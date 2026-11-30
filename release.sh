@@ -18,6 +18,14 @@ BUILD_NUM=$(date +%Y%m%d%H%M)
 TAP_REPO="Hitjack007/homebrew-dynamicnotch"
 CASK_NAME="dynamicnotch"
 
+# Paid Developer ID signing + notarization. One-time setup for the notary profile:
+#   xcrun notarytool store-credentials dynamicnotch-notary \
+#       --apple-id <apple id> --team-id FKAWU8PYZU --password <app-specific password>
+TEAM_ID="${TEAM_ID:-FKAWU8PYZU}"
+NOTARY_PROFILE="${NOTARY_PROFILE:-dynamicnotch-notary}"
+EXPORT_PATH="/tmp/DynamicNotch-${VERSION}-export"
+EXPORT_OPTIONS="/tmp/DynamicNotch-${VERSION}-ExportOptions.plist"
+
 echo ""
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo "  DynamicNotch release script v${VERSION}"
@@ -37,6 +45,23 @@ if ! command -v create-dmg &>/dev/null; then
     echo "Error: create-dmg not found. Install with: brew install create-dmg"
     exit 1
 fi
+
+SIGN_IDENTITY=$(security find-identity -v -p codesigning \
+    | grep "Developer ID Application" | grep "(${TEAM_ID})" | head -1 \
+    | sed -E 's/.*"(.*)".*/\1/' || true)
+if [ -z "$SIGN_IDENTITY" ]; then
+    echo "Error: No valid 'Developer ID Application' identity for team ${TEAM_ID} in the keychain."
+    echo "Create it in Xcode (Settings > Accounts > Manage Certificates > + > Developer ID Application)."
+    exit 1
+fi
+echo "  signing identity: $SIGN_IDENTITY"
+
+if ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" &>/dev/null; then
+    echo "Error: notarytool keychain profile '${NOTARY_PROFILE}' is missing or invalid."
+    echo "Run: xcrun notarytool store-credentials ${NOTARY_PROFILE} --apple-id <id> --team-id ${TEAM_ID} --password <app-specific password>"
+    exit 1
+fi
+echo "  notary profile: $NOTARY_PROFILE"
 
 SPARKLE_BIN=$(find ~/Library/Developer/Xcode/DerivedData -name "sign_update" -path "*/sparkle/*" 2>/dev/null | head -1)
 if [ -z "$SPARKLE_BIN" ]; then
@@ -117,12 +142,55 @@ xcodebuild archive \
     SKIP_INSTALL=NO \
     2>&1 | grep -E "^(error:|Build succeeded|** ARCHIVE)" || true
 
-APP_PATH=$(find "$ARCHIVE_PATH/Products" -name "*.app" -maxdepth 3 | head -1)
-if [ -z "$APP_PATH" ]; then
-    echo "Error: No .app found in archive. Check Xcode signing settings."
+if [ ! -d "$ARCHIVE_PATH" ]; then
+    echo "Error: Archive failed. Check Xcode signing settings."
     exit 1
 fi
+
+# ── Export with Developer ID ─────────────────────────────────────────────────
+# Re-signs the app and every embedded framework/helper with the Developer ID
+# identity (hardened runtime + secure timestamp), which notarization requires.
+
+echo ""
+echo "→ Exporting with Developer ID signing..."
+cat > "$EXPORT_OPTIONS" <<EXPORTEOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>method</key><string>developer-id</string>
+    <key>teamID</key><string>${TEAM_ID}</string>
+    <key>signingStyle</key><string>automatic</string>
+</dict>
+</plist>
+EXPORTEOF
+rm -rf "$EXPORT_PATH"
+xcodebuild -exportArchive \
+    -archivePath "$ARCHIVE_PATH" \
+    -exportPath "$EXPORT_PATH" \
+    -exportOptionsPlist "$EXPORT_OPTIONS" \
+    2>&1 | grep -E "^(error:|\*\* EXPORT)" || true
+
+APP_PATH="$EXPORT_PATH/${APP_NAME}.app"
+if [ ! -d "$APP_PATH" ]; then
+    echo "Error: Export produced no .app. Check Developer ID signing."
+    exit 1
+fi
+codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 echo "  App: $APP_PATH"
+
+# ── Notarize + staple the app ────────────────────────────────────────────────
+
+echo ""
+echo "→ Notarizing app (waits for Apple, usually a few minutes)..."
+NOTARY_ZIP="/tmp/DynamicNotch-${VERSION}-notarize.zip"
+rm -f "$NOTARY_ZIP"
+ditto -c -k --keepParent "$APP_PATH" "$NOTARY_ZIP"
+xcrun notarytool submit "$NOTARY_ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
+rm -f "$NOTARY_ZIP"
+xcrun stapler staple "$APP_PATH"
+xcrun stapler validate "$APP_PATH"
+spctl --assess --type execute --verbose=2 "$APP_PATH"
 
 # ── DMG ──────────────────────────────────────────────────────────────────────
 
@@ -146,7 +214,18 @@ create-dmg \
     "$STAGING/" 2>&1 | grep -v "^$" || true
 
 rm -rf "$STAGING"
+if [ ! -f "$DMG_PATH" ]; then
+    echo "Error: DMG was not created."
+    exit 1
+fi
 echo "  Created: $DMG_PATH ($(du -sh "$DMG_PATH" | cut -f1))"
+
+echo ""
+echo "→ Signing and notarizing DMG..."
+codesign --force --sign "$SIGN_IDENTITY" --timestamp "$DMG_PATH"
+xcrun notarytool submit "$DMG_PATH" --keychain-profile "$NOTARY_PROFILE" --wait
+xcrun stapler staple "$DMG_PATH"
+xcrun stapler validate "$DMG_PATH"
 
 # ── Sparkle signing ───────────────────────────────────────────────────────────
 
