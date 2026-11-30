@@ -52,15 +52,16 @@ Because the minimum deployment target is macOS 15, **any version still runs on m
 
 1. Download the latest **DynamicNotch.dmg** from the [Releases](https://github.com/Hitjack007/DynamicNotch/releases/latest) page
 2. Open the DMG and drag **DynamicNotch** to your Applications folder
-3. Before opening, run this once in Terminal to clear the macOS security warning:
+3. Open the app — your notch is now alive. DynamicNotch is signed with a Developer ID certificate and notarized by Apple, so macOS should open it without a warning. If macOS still says it can't check the app for malicious software, either open **System Settings → Privacy & Security** and click **Open Anyway**, or run this once in Terminal:
    ```bash
    xattr -dr com.apple.quarantine /Applications/DynamicNotch.app
    ```
-4. Open the app — your notch is now alive
+
+> **Updating from a version before 27.5.4:** the app is now signed with a new certificate, which macOS treats as a different app. On first launch DynamicNotch resets its permissions and walks you through granting them again.
 
 ### Option 2: Install via Homebrew
 
-You can also install using [Homebrew](https://brew.sh). The Homebrew installation automatically bypasses the macOS security warning described above.
+You can also install using [Homebrew](https://brew.sh). The Homebrew installation also clears the quarantine flag automatically, so the fallback above is never needed.
 
 ```bash
 brew install --cask hitjack007/dynamicnotch/dynamicnotch
