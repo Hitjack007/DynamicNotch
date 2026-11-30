@@ -23,6 +23,11 @@ CASK_NAME="dynamicnotch"
 #       --apple-id <apple id> --team-id FKAWU8PYZU --password <app-specific password>
 TEAM_ID="${TEAM_ID:-FKAWU8PYZU}"
 NOTARY_PROFILE="${NOTARY_PROFILE:-dynamicnotch-notary}"
+# SKIP_NOTARIZE=1 ships a Developer ID signed build without waiting on Apple's notary
+# service (the first submissions from a new account can take hours). Users who install via
+# brew or already cleared the quarantine flag are unaffected; browser DMG downloads need
+# Open Anyway. Notarize a later release to remove that friction.
+SKIP_NOTARIZE="${SKIP_NOTARIZE:-0}"
 EXPORT_PATH="/tmp/DynamicNotch-${VERSION}-export"
 EXPORT_OPTIONS="/tmp/DynamicNotch-${VERSION}-ExportOptions.plist"
 
@@ -56,12 +61,14 @@ if [ -z "$SIGN_IDENTITY" ]; then
 fi
 echo "  signing identity: $SIGN_IDENTITY"
 
-if ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" &>/dev/null; then
+if [ "$SKIP_NOTARIZE" = "1" ]; then
+    echo "  notarization: SKIPPED (SKIP_NOTARIZE=1)"
+elif ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" &>/dev/null; then
     echo "Error: notarytool keychain profile '${NOTARY_PROFILE}' is missing or invalid."
     echo "Run: xcrun notarytool store-credentials ${NOTARY_PROFILE} --apple-id <id> --team-id ${TEAM_ID} --password <app-specific password>"
     exit 1
 fi
-echo "  notary profile: $NOTARY_PROFILE"
+if [ "$SKIP_NOTARIZE" != "1" ]; then echo "  notary profile: $NOTARY_PROFILE"; fi
 
 SPARKLE_BIN=$(find ~/Library/Developer/Xcode/DerivedData -name "sign_update" -path "*/sparkle/*" 2>/dev/null | head -1)
 if [ -z "$SPARKLE_BIN" ]; then
@@ -189,16 +196,18 @@ echo "  App: $APP_PATH"
 
 # ── Notarize + staple the app ────────────────────────────────────────────────
 
-echo ""
-echo "→ Notarizing app (waits for Apple, usually a few minutes)..."
-NOTARY_ZIP="/tmp/DynamicNotch-${VERSION}-notarize.zip"
-rm -f "$NOTARY_ZIP"
-ditto -c -k --keepParent "$APP_PATH" "$NOTARY_ZIP"
-xcrun notarytool submit "$NOTARY_ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
-rm -f "$NOTARY_ZIP"
-xcrun stapler staple "$APP_PATH"
-xcrun stapler validate "$APP_PATH"
-spctl --assess --type execute --verbose=2 "$APP_PATH"
+if [ "$SKIP_NOTARIZE" != "1" ]; then
+    echo ""
+    echo "→ Notarizing app (waits for Apple, usually a few minutes)..."
+    NOTARY_ZIP="/tmp/DynamicNotch-${VERSION}-notarize.zip"
+    rm -f "$NOTARY_ZIP"
+    ditto -c -k --keepParent "$APP_PATH" "$NOTARY_ZIP"
+    xcrun notarytool submit "$NOTARY_ZIP" --keychain-profile "$NOTARY_PROFILE" --wait
+    rm -f "$NOTARY_ZIP"
+    xcrun stapler staple "$APP_PATH"
+    xcrun stapler validate "$APP_PATH"
+    spctl --assess --type execute --verbose=2 "$APP_PATH"
+fi
 
 # ── DMG ──────────────────────────────────────────────────────────────────────
 
@@ -229,11 +238,14 @@ fi
 echo "  Created: $DMG_PATH ($(du -sh "$DMG_PATH" | cut -f1))"
 
 echo ""
-echo "→ Signing and notarizing DMG..."
+echo "→ Signing DMG..."
 codesign --force --sign "$SIGN_IDENTITY" --timestamp "$DMG_PATH"
-xcrun notarytool submit "$DMG_PATH" --keychain-profile "$NOTARY_PROFILE" --wait
-xcrun stapler staple "$DMG_PATH"
-xcrun stapler validate "$DMG_PATH"
+if [ "$SKIP_NOTARIZE" != "1" ]; then
+    echo "→ Notarizing DMG..."
+    xcrun notarytool submit "$DMG_PATH" --keychain-profile "$NOTARY_PROFILE" --wait
+    xcrun stapler staple "$DMG_PATH"
+    xcrun stapler validate "$DMG_PATH"
+fi
 
 # ── Sparkle signing ───────────────────────────────────────────────────────────
 
