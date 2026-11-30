@@ -139,8 +139,7 @@ xcodebuild archive \
     -scheme "$SCHEME" \
     -configuration Release \
     -archivePath "$ARCHIVE_PATH" \
-    SKIP_INSTALL=NO \
-    2>&1 | grep -E "^(error:|Build succeeded|** ARCHIVE)" || true
+    2>&1 | grep -E '^(error:|Build succeeded|\*\* ARCHIVE)' || true
 
 if [ ! -d "$ARCHIVE_PATH" ]; then
     echo "Error: Archive failed. Check Xcode signing settings."
