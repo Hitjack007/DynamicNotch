@@ -124,7 +124,7 @@ enum WhatsNewCatalog {
         id: "thermalDaemonMigration-v\(ThermalDaemonClient.currentProtocolVersion)",
         icon: "fan.fill",
         title: "Fan Control Needs an Update",
-        body: "The fan control daemon has been rebuilt with smoother speed ramping and a more reliable installer. Run the update below to keep using custom fan curves.",
+        body: "The fan control daemon has been updated to support the fan controller on newer Macs, including the M4 Max Mac Studio. Run the update below to keep using custom fan curves.",
         action: .thermalDaemonMigrate
     )
 

@@ -17,7 +17,7 @@ final class ThermalDaemonClient: ObservableObject {
 
     // Bump whenever a daemon change needs existing installs to be force-reinstalled.
     // Must match daemonProtocolVersion in Resources/install-thermal-daemon.sh.
-    static let currentProtocolVersion = 2
+    static let currentProtocolVersion = 3
 
     private(set) var isAvailable: Bool = false
 

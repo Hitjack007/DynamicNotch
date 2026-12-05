@@ -70,11 +70,24 @@ private final class SMC {
         let b = withUnsafeBytes(of: out.bytes) { Array($0.prefix(Int(sz))) }
         return (true, b, sz)
     }
+    // Last write outcome per key, surfaced in `status` so a silently rejected write
+    // (the daemon otherwise always answers "ok") can be diagnosed from the outside.
+    private let resultsLock = NSLock()
+    private var results: [String: String] = [:]
+    private func record(_ key: String, _ outcome: String) {
+        resultsLock.lock(); results[key] = outcome; resultsLock.unlock()
+    }
+    func writeSummary() -> String {
+        resultsLock.lock(); defer { resultsLock.unlock() }
+        return results.keys.sorted().map { "\($0):\(results[$0] ?? "?")" }.joined(separator: ",")
+    }
     @discardableResult
     func write(_ key: String, bytes: [UInt8]) -> Bool {
         var inp = SMCParam(), out = SMCParam()
         inp.key = fcc(key); inp.data8 = SMCCmd.readKeyInfo.rawValue
-        guard call(&inp, &out) == kIOReturnSuccess else { return false }
+        let infoKr = call(&inp, &out)
+        guard infoKr == kIOReturnSuccess else { record(key, "info_kr\(infoKr)"); return false }
+        guard out.keyInfo.dataSize > 0 else { record(key, "nokey"); return false }
         inp.data8 = SMCCmd.writeBytes.rawValue
         inp.keyInfo.dataSize = out.keyInfo.dataSize
         var padded = bytes + Array(repeating: UInt8(0), count: max(0, 32 - bytes.count))
@@ -83,7 +96,9 @@ private final class SMC {
                      padded[8],padded[9],padded[10],padded[11],padded[12],padded[13],padded[14],padded[15],
                      padded[16],padded[17],padded[18],padded[19],padded[20],padded[21],padded[22],padded[23],
                      padded[24],padded[25],padded[26],padded[27],padded[28],padded[29],padded[30],padded[31])
-        guard call(&inp, &out) == kIOReturnSuccess else { return false }
+        let writeKr = call(&inp, &out)
+        guard writeKr == kIOReturnSuccess else { record(key, "kr\(writeKr)"); return false }
+        record(key, out.result == 0 ? "ok" : "smc\(out.result)")
         return out.result == 0
     }
     func hasKey(_ key: String) -> Bool {
@@ -103,7 +118,7 @@ private func toBytes(_ v: Float) -> [UInt8] {
 
 // Bump whenever a daemon change needs existing installs to be force-reinstalled.
 // Must match ThermalDaemonClient.currentProtocolVersion in the app.
-private let daemonProtocolVersion = 2
+private let daemonProtocolVersion = 3
 
 private final class FanControl {
     private let smc: SMC
@@ -111,6 +126,9 @@ private final class FanControl {
     private let minRPM: [Float]
     private let maxRPM: [Float]
     private let hasFtst: Bool
+    // Fan mode key: "F%dMd" on M1-M3, lowercase "F%dmd" on newer chips (M4 Max Studio
+    // has no F0Md at all, so writes to it were silently dropped).
+    private let modeKey: String
     private var unlocked = false
 
     init?(smc: SMC) {
@@ -128,6 +146,7 @@ private final class FanControl {
             return r.ok && r.size >= 4 ? toFloat(r.bytes, size: r.size) : 6000
         }
         hasFtst = smc.hasKey("Ftst")
+        modeKey = !smc.hasKey("F0Md") && smc.hasKey("F0md") ? "F%dmd" : "F%dMd"
     }
 
     func setRPM(_ rpm: Float) {
@@ -136,7 +155,7 @@ private final class FanControl {
             Thread.sleep(forTimeInterval: 0.6)
             unlocked = true
         }
-        for i in 0..<count { smc.write(String(format: "F%dMd", i), bytes: [0x01]) }
+        for i in 0..<count { smc.write(String(format: modeKey, i), bytes: [0x01]) }
         for i in 0..<count {
             let lo = minRPM.indices.contains(i) ? minRPM[i] : 0
             let hi = maxRPM.indices.contains(i) ? maxRPM[i] : 6000
@@ -147,7 +166,7 @@ private final class FanControl {
 
     func setAuto() {
         for i in 0..<count {
-            smc.write(String(format: "F%dMd", i), bytes: [0x00])
+            smc.write(String(format: modeKey, i), bytes: [0x00])
             smc.write(String(format: "F%dTg", i), bytes: toBytes(0))
         }
         if hasFtst { smc.write("Ftst", bytes: [0x00]) }
@@ -164,7 +183,11 @@ private final class FanControl {
             let r = smc.read(String(format: "F%dAc", i))
             return "\(Int(r.ok && r.size >= 4 ? toFloat(r.bytes, size: r.size) : 0))"
         }.joined(separator: ",")
-        return "ok fans=\(count) rpms=\(rpms) daemonv=\(daemonProtocolVersion)"
+        // Read back mode/target for fan 0 so we can see whether the SMC kept what we wrote.
+        let md = smc.read(String(format: modeKey, 0)), tg = smc.read("F0Tg")
+        let mdText = md.ok ? "\(md.bytes.first ?? 0)" : "?"
+        let tgText = tg.ok && tg.size >= 4 ? "\(Int(toFloat(tg.bytes, size: tg.size)))" : "?"
+        return "ok fans=\(count) rpms=\(rpms) daemonv=\(daemonProtocolVersion) ftst=\(hasFtst) md=\(mdText) tg=\(tgText) wr=\(smc.writeSummary())"
     }
 }
 
