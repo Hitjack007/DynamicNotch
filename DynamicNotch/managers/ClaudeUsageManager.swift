@@ -24,6 +24,9 @@ final class ClaudeUsageManager: ObservableObject {
     @Published var windowResetsAt: Date?
     @Published var lastFetched: Date?
     @Published var isAuthenticating: Bool = false
+    // Weekly (7-day) limit, shown alongside the session limit. nil when the plan has none.
+    @Published var weeklyPercent: Double?        // 0.0–1.0
+    @Published var weeklyResetsAt: Date?
     @Published var availableLimitGroups: [String] = []  // debug: all group names from last response
     // Set when a fetch fails or answers with something unexpected. Without this
     // a changed endpoint renders as a confident 0% forever.
@@ -38,6 +41,17 @@ final class ClaudeUsageManager: ObservableObject {
         guard remaining > 0 else { return "Resetting…" }
         let h = Int(remaining) / 3600
         let m = (Int(remaining) % 3600) / 60
+        return h > 0 ? "\(h)h \(m)m" : "\(m)m"
+    }
+
+    var timeUntilWeeklyReset: String {
+        guard let date = weeklyResetsAt else { return "--" }
+        let remaining = date.timeIntervalSince(Date())
+        guard remaining > 0 else { return "Resetting…" }
+        let d = Int(remaining) / 86400
+        let h = (Int(remaining) % 86400) / 3600
+        let m = (Int(remaining) % 3600) / 60
+        if d > 0 { return "\(d)d \(h)h" }
         return h > 0 ? "\(h)h \(m)m" : "\(m)m"
     }
 
@@ -96,6 +110,8 @@ final class ClaudeUsageManager: ObservableObject {
         usagePercent = 0
         limitKind = ""
         windowResetsAt = nil
+        weeklyPercent = nil
+        weeklyResetsAt = nil
         lastError = nil
         await authenticate()
     }
@@ -248,8 +264,30 @@ final class ClaudeUsageManager: ObservableObject {
                     windowResetsAt = nil
                 }
             }
+
+            // Weekly limit, if the plan has one. Cleared when absent so a stale
+            // reading never lingers after the plan changes.
+            let weeklyKeywords = ["week", "seven"]
+            let weekly = limits.first {
+                let g = ($0["group"] as? String ?? "").lowercased()
+                return weeklyKeywords.contains { g.contains($0) }
+            }
+            if let weekly {
+                weeklyPercent = min(pctValue(weekly) / 100.0, 1.0)
+                weeklyResetsAt = (weekly["resets_at"] as? String).flatMap { isoFormatter.date(from: $0) }
+            } else {
+                weeklyPercent = nil
+                weeklyResetsAt = nil
+            }
         } else {
             // Fallback: read five_hour or seven_day directly
+            if let week = json["seven_day"] as? [String: Any], let pct = week["utilization"] as? Int {
+                weeklyPercent = min(Double(pct) / 100.0, 1.0)
+                weeklyResetsAt = (week["resets_at"] as? String).flatMap { isoFormatter.date(from: $0) }
+            } else {
+                weeklyPercent = nil
+                weeklyResetsAt = nil
+            }
             let bucket = (json["five_hour"] as? [String: Any]) ?? (json["seven_day"] as? [String: Any])
             if let pct = bucket?["utilization"] as? Int {
                 usagePercent = min(Double(pct) / 100.0, 1.0)

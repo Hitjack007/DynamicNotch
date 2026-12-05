@@ -18,6 +18,13 @@ struct AIUsageView: View {
             usageSection
             separator
             infoSection
+            if let weekly = weeklyPercent {
+                // Extra 10 pt each side (20 total) to set the weekly group apart from the session group.
+                separator.padding(.horizontal, 10)
+                weeklySection(weekly)
+                separator
+                weeklyInfoSection
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -47,7 +54,38 @@ struct AIUsageView: View {
                     .frame(width: 70, height: 4)
             }
         }
-        .frame(minWidth: 100)
+        .frame(minWidth: 70)
+    }
+
+    // MARK: - Weekly section (Claude only)
+
+    private func weeklySection(_ weekly: Double) -> some View {
+        VStack(spacing: 4) {
+            Text("\(Int((weekly * 100).rounded()))%")
+                .font(.system(size: 40, weight: .light, design: .rounded).monospacedDigit())
+                .foregroundStyle(color(for: weekly))
+                .contentTransition(.numericText())
+                .animation(.smooth, value: weekly)
+            Text("Weekly")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            StatBar(fraction: weekly, color: color(for: weekly))
+                .frame(width: 70, height: 4)
+        }
+        .frame(minWidth: 70)
+    }
+
+    private var weeklyInfoSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            statLine(value: "Weekly", label: "limit")
+
+            if claudeManager.weeklyResetsAt != nil {
+                TimelineView(.periodic(from: Date(), by: 30)) { _ in
+                    statLine(value: claudeManager.timeUntilWeeklyReset, label: "until reset")
+                }
+            }
+        }
+        .frame(alignment: .leading)
     }
 
     // MARK: - Info section
@@ -73,8 +111,7 @@ struct AIUsageView: View {
 
             authActionView
         }
-        .frame(minWidth: 150, alignment: .leading)
-        .padding(.leading, 20)
+        .frame(alignment: .leading)
     }
 
     @ViewBuilder
@@ -112,7 +149,7 @@ struct AIUsageView: View {
         Rectangle()
             .fill(Color.white.opacity(0.1))
             .frame(width: 1, height: 44)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 10)
     }
 
     // MARK: - Helpers
@@ -156,8 +193,16 @@ struct AIUsageView: View {
         return "\(Int((usagePercent * 100).rounded()))%"
     }
 
-    private var usageColor: Color {
-        let pct = usagePercent * 100
+    /// Weekly reading, shown only for Claude and only while the last fetch was good.
+    private var weeklyPercent: Double? {
+        guard aiUsageProvider == .claude, !hasError else { return nil }
+        return claudeManager.weeklyPercent
+    }
+
+    private var usageColor: Color { color(for: usagePercent) }
+
+    private func color(for fraction: Double) -> Color {
+        let pct = fraction * 100
         switch pct {
         case ..<50:  return .white
         case ..<75:  return Color(red: 1.0, green: 0.85, blue: 0.3)
