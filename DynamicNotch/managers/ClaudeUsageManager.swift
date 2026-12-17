@@ -229,19 +229,55 @@ final class ClaudeUsageManager: ObservableObject {
             return
         }
 
-        let isoFormatter = ISO8601DateFormatter()
-        isoFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        // The API has returned timestamps both with ("...:00.123+00:00") and without
+        // ("...:00+00:00") fractional seconds. A formatter set to one form rejects the
+        // other, which silently blanked every reset time, so accept either. Epoch
+        // numbers (seconds or milliseconds) are accepted too in case the format changes.
+        let fractionalFormatter = ISO8601DateFormatter()
+        fractionalFormatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let plainFormatter = ISO8601DateFormatter()
+        plainFormatter.formatOptions = [.withInternetDateTime]
+
+        func parseDate(_ value: Any?) -> Date? {
+            switch value {
+            case let string as String:
+                let trimmed = string.trimmingCharacters(in: .whitespaces)
+                if let date = fractionalFormatter.date(from: trimmed) ?? plainFormatter.date(from: trimmed) {
+                    return date
+                }
+                if let epoch = Double(trimmed) { return parseDate(epoch) }
+                AppLogger.aiUsage.error("Claude parseUsage: unrecognised reset time format")
+                return nil
+            case let number as NSNumber:
+                let epoch = number.doubleValue
+                guard epoch > 0 else { return nil }
+                // Values this large are milliseconds since 1970.
+                return Date(timeIntervalSince1970: epoch > 1e11 ? epoch / 1000 : epoch)
+            default:
+                return nil
+            }
+        }
+
+        // JSON numbers may arrive as Int, Double, or a numeric string — handle all.
+        func number(_ value: Any?) -> Double? {
+            switch value {
+            case let n as NSNumber: return n.doubleValue
+            case let s as String: return Double(s)
+            default: return nil
+            }
+        }
+
+        // Top-level buckets double as a fallback when a `limits` entry lacks a usable reset time.
+        let fiveHourBucket = json["five_hour"] as? [String: Any]
+        let sevenDayBucket = json["seven_day"] as? [String: Any]
 
         // The `limits` array is the authoritative source — each entry has `percent` (0–100),
         // `resets_at`, `group` ("session"/"weekly"), and `is_active`.
         if let limits = json["limits"] as? [[String: Any]], !limits.isEmpty {
             availableLimitGroups = limits.compactMap { $0["group"] as? String }
 
-            // JSON percent may arrive as Int or Double — handle both
             func pctValue(_ d: [String: Any]) -> Double {
-                if let v = d["percent"] as? Double { return v }
-                if let v = d["percent"] as? Int { return Double(v) }
-                return 0
+                number(d["percent"]) ?? number(d["utilization"]) ?? 0
             }
 
             // Always prefer the 5-hour session limit regardless of is_active —
@@ -258,11 +294,11 @@ final class ClaudeUsageManager: ObservableObject {
                 limitKind = (limit["group"] as? String ?? "")
                     .replacingOccurrences(of: "_", with: " ")
                     .capitalized
-                if let resetStr = limit["resets_at"] as? String {
-                    windowResetsAt = isoFormatter.date(from: resetStr)
-                } else {
-                    windowResetsAt = nil
+                let isSession = sessionKeywords.contains {
+                    (limit["group"] as? String ?? "").lowercased().contains($0)
                 }
+                windowResetsAt = parseDate(limit["resets_at"])
+                    ?? (isSession ? parseDate(fiveHourBucket?["resets_at"]) : nil)
             }
 
             // Weekly limit, if the plan has one. Cleared when absent so a stale
@@ -274,26 +310,26 @@ final class ClaudeUsageManager: ObservableObject {
             }
             if let weekly {
                 weeklyPercent = min(pctValue(weekly) / 100.0, 1.0)
-                weeklyResetsAt = (weekly["resets_at"] as? String).flatMap { isoFormatter.date(from: $0) }
+                weeklyResetsAt = parseDate(weekly["resets_at"]) ?? parseDate(sevenDayBucket?["resets_at"])
             } else {
                 weeklyPercent = nil
                 weeklyResetsAt = nil
             }
         } else {
             // Fallback: read five_hour or seven_day directly
-            if let week = json["seven_day"] as? [String: Any], let pct = week["utilization"] as? Int {
-                weeklyPercent = min(Double(pct) / 100.0, 1.0)
-                weeklyResetsAt = (week["resets_at"] as? String).flatMap { isoFormatter.date(from: $0) }
+            if let week = sevenDayBucket, let pct = number(week["utilization"]) {
+                weeklyPercent = min(pct / 100.0, 1.0)
+                weeklyResetsAt = parseDate(week["resets_at"])
             } else {
                 weeklyPercent = nil
                 weeklyResetsAt = nil
             }
-            let bucket = (json["five_hour"] as? [String: Any]) ?? (json["seven_day"] as? [String: Any])
-            if let pct = bucket?["utilization"] as? Int {
-                usagePercent = min(Double(pct) / 100.0, 1.0)
+            let bucket = fiveHourBucket ?? sevenDayBucket
+            if let pct = number(bucket?["utilization"]) {
+                usagePercent = min(pct / 100.0, 1.0)
             }
-            if let resetStr = bucket?["resets_at"] as? String {
-                windowResetsAt = isoFormatter.date(from: resetStr)
+            if let reset = parseDate(bucket?["resets_at"]) {
+                windowResetsAt = reset
             }
         }
     }
